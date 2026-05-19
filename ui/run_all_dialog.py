@@ -7,10 +7,14 @@ from automation.taxpayers import TAXPAYERS
 from ui import theme as T
 
 
+def _initials(name: str) -> str:
+    return "".join(p[0].upper() for p in name.split()[:2])
+
+
 class RunAllDialog(ctk.CTkToplevel):
     def __init__(self, parent, sub_tab):
         super().__init__(parent)
-        self.configure(fg_color=T.BG_WINDOW)
+        self.configure(fg_color=T.BG_SURFACE)
         self._sub_tab = sub_tab
         self._queue: queue.Queue = queue.Queue()
         self._running = False
@@ -51,152 +55,249 @@ class RunAllDialog(ctk.CTkToplevel):
         inv_word  = "invoice"  if total_invoices == 1 else "invoices"
         prof_word = "profile"  if total_profiles == 1 else "profiles"
 
-        card = ctk.CTkFrame(
-            self, fg_color=T.BG_SURFACE, corner_radius=T.RADIUS,
-            border_width=1, border_color=T.BORDER,
+        outer = ctk.CTkFrame(self, fg_color=T.BG_SURFACE, corner_radius=0)
+        outer.pack(fill="both", expand=True)
+
+        # ── Header ────────────────────────────────────────────────────────
+        hdr = ctk.CTkFrame(outer, fg_color=T.BG_SURFACE, corner_radius=0)
+        hdr.pack(fill="x", padx=22, pady=(20, 14))
+
+        hdr_ico = ctk.CTkFrame(
+            hdr, width=40, height=40, corner_radius=12,
+            fg_color=T.BLUE_50, border_width=1, border_color=T.BLUE_100,
         )
-        card.pack(padx=20, pady=20, fill="both", expand=True)
+        hdr_ico.pack(side="left")
+        hdr_ico.pack_propagate(False)
+        ctk.CTkLabel(hdr_ico, text="▶", font=ctk.CTkFont(size=16),
+                     text_color=T.BLUE, fg_color=T.BLUE_50
+                     ).place(relx=0.5, rely=0.5, anchor="center")
 
-        # Header band
-        hdr = ctk.CTkFrame(card, fg_color=T.BLUE, corner_radius=T.RADIUS, height=60)
-        hdr.pack(fill="x")
-        hdr.pack_propagate(False)
-
+        hdr_txt = ctk.CTkFrame(hdr, fg_color="transparent")
+        hdr_txt.pack(side="left", padx=(14, 0))
         ctk.CTkLabel(
-            hdr, text="Run All Profiles",
+            hdr_txt, text="Run all profiles",
             font=ctk.CTkFont(family=T.FONT_MAIN, size=16, weight="bold"),
-            text_color="white",
-        ).pack(side="left", padx=20)
-
+            text_color=T.TEXT,
+        ).pack(anchor="w")
         ctk.CTkLabel(
-            hdr,
-            text=f"{total_profiles} {prof_word}  ·  {total_invoices} {inv_word}",
+            hdr_txt,
+            text=f"{total_profiles} {prof_word}  ·  {total_invoices} {inv_word} queued for submission.",
             font=ctk.CTkFont(family=T.FONT_MAIN, size=12),
-            text_color="#BFDBFE",
-        ).pack(side="left")
+            text_color=T.TEXT3,
+        ).pack(anchor="w")
 
-        # Profiles section
+        ctk.CTkButton(
+            hdr, text="✕", width=30, height=30, corner_radius=T.RADIUS_SM,
+            fg_color="transparent", hover_color=T.BG_DEEP,
+            text_color=T.TEXT3, font=ctk.CTkFont(size=14),
+            command=self._on_close,
+        ).pack(side="right", anchor="n")
+
+        ctk.CTkFrame(outer, fg_color=T.BORDER_SOFT, height=1, corner_radius=0
+                     ).pack(fill="x")
+
+        # ── Body ──────────────────────────────────────────────────────────
+        body = ctk.CTkFrame(outer, fg_color="transparent")
+        body.pack(fill="x", padx=22, pady=18)
+
+        # Profiles section label
         ctk.CTkLabel(
-            card, text="PROFILES READY TO RUN",
+            body, text="PROFILES READY",
             font=ctk.CTkFont(family=T.FONT_MAIN, size=10, weight="bold"),
-            text_color=T.TEXT3, anchor="w",
-        ).pack(fill="x", padx=16, pady=(14, 6))
+            text_color=T.TEXT3,
+        ).pack(anchor="w", pady=(0, 8))
 
-        list_frame = ctk.CTkFrame(
-            card, fg_color=T.BG_CARD_ALT, corner_radius=T.RADIUS,
-            border_width=1, border_color=T.BORDER,
-        )
-        list_frame.pack(fill="x", padx=16, pady=(0, 14))
-
-        n = len(self._pending)
-        for i, (key, invoices) in enumerate(self._pending.items()):
-            english = TAXPAYERS[key]["english"]
+        # Per-profile rows
+        for key, invoices in self._pending.items():
+            p       = TAXPAYERS[key]
+            english = p["english"]
             count   = len(invoices)
-            top_pad = 12 if i == 0 else 4
-            bot_pad = 12 if i == n - 1 else 4
+            color   = T.AVATAR_COLORS.get(key, T.BLUE)
 
-            row_f = ctk.CTkFrame(list_frame, fg_color="transparent")
-            row_f.pack(fill="x", padx=14, pady=(top_pad, bot_pad))
+            row_card = ctk.CTkFrame(
+                body, fg_color=T.BG_SURFACE, corner_radius=T.RADIUS_SM,
+                border_width=1, border_color=T.BORDER,
+            )
+            row_card.pack(fill="x", pady=(0, 6))
 
-            dot_var = tk.StringVar(value="•")
-            ctk.CTkLabel(row_f, textvariable=dot_var, width=18,
-                         font=ctk.CTkFont(size=14), text_color=T.TEXT3,
-                         ).pack(side="left")
+            row_inner = ctk.CTkFrame(row_card, fg_color="transparent")
+            row_inner.pack(fill="x", padx=14, pady=10)
 
-            ctk.CTkLabel(row_f, text=english, width=210,
-                         font=ctk.CTkFont(family=T.FONT_MAIN, size=13),
-                         text_color=T.TEXT, anchor="w",
-                         ).pack(side="left", padx=(6, 0))
+            # Avatar
+            ava = ctk.CTkFrame(row_inner, width=34, height=34, corner_radius=17, fg_color=color)
+            ava.pack(side="left")
+            ava.pack_propagate(False)
+            ctk.CTkLabel(
+                ava, text=_initials(english), text_color="white", fg_color=color,
+                font=ctk.CTkFont(family=T.FONT_MAIN, size=12, weight="bold"),
+            ).place(relx=0.5, rely=0.5, anchor="center")
+
+            # Name + meta
+            txt = ctk.CTkFrame(row_inner, fg_color="transparent")
+            txt.pack(side="left", padx=(12, 0), fill="x", expand=True)
+            name_lbl = ctk.CTkLabel(
+                txt, text=english,
+                font=ctk.CTkFont(family=T.FONT_MAIN, size=13, weight="bold"),
+                text_color=T.TEXT, anchor="w",
+            )
+            name_lbl.pack(anchor="w")
+
+            count_var = tk.StringVar(value=f"{count} {'invoice' if count == 1 else 'invoices'} pending")
+            ctk.CTkLabel(
+                txt, textvariable=count_var,
+                font=ctk.CTkFont(family=T.FONT_MONO, size=11),
+                text_color=T.TEXT3, anchor="w",
+            ).pack(anchor="w")
+
+            # Progress bar + state
+            right_col = ctk.CTkFrame(row_inner, fg_color="transparent")
+            right_col.pack(side="right", padx=(14, 0))
 
             state_var = tk.StringVar(value="Waiting")
-            ctk.CTkLabel(row_f, textvariable=state_var, width=90,
-                         font=ctk.CTkFont(family=T.FONT_MAIN, size=11),
-                         text_color=T.TEXT3, anchor="e",
-                         ).pack(side="right")
+            state_lbl = ctk.CTkLabel(
+                right_col, textvariable=state_var,
+                font=ctk.CTkFont(family=T.FONT_MAIN, size=11),
+                text_color=T.TEXT3,
+            )
+            state_lbl.pack(anchor="e")
 
-            inv_label = f"{count} {'invoice' if count == 1 else 'invoices'}"
-            count_var = tk.StringVar(value=inv_label)
-            ctk.CTkLabel(row_f, textvariable=count_var, width=90,
-                         font=ctk.CTkFont(family=T.FONT_MAIN, size=12),
-                         text_color=T.TEXT2, anchor="e",
-                         ).pack(side="right", padx=(0, 6))
+            pbar = ctk.CTkProgressBar(
+                right_col, width=140, height=5,
+                fg_color=T.BORDER_SOFT,
+                progress_color=T.BLUE,
+                corner_radius=99,
+            )
+            pbar.set(0)
+            pbar.pack(anchor="e", pady=(4, 0))
 
             self._progress_rows[key] = {
-                "dot_var": dot_var, "count_var": count_var, "state_var": state_var
+                "card":      row_card,
+                "count_var": count_var,
+                "state_var": state_var,
+                "state_lbl": state_lbl,
+                "progressbar": pbar,
+                "name_lbl":  name_lbl,
             }
 
-        # PIN card
+        # ── PIN card ──────────────────────────────────────────────────────
         pin_card = ctk.CTkFrame(
-            card, fg_color=T.BG_CARD_ALT, corner_radius=T.RADIUS,
+            body, fg_color=T.BG_DEEP, corner_radius=T.RADIUS_SM,
             border_width=1, border_color=T.BORDER,
         )
-        pin_card.pack(fill="x", padx=16, pady=(0, 14))
+        pin_card.pack(fill="x", pady=(10, 0))
 
         pin_inner = ctk.CTkFrame(pin_card, fg_color="transparent")
-        pin_inner.pack(side="left", padx=16, pady=14)
+        pin_inner.pack(fill="x", padx=16, pady=14)
 
+        pin_ico = ctk.CTkFrame(
+            pin_inner, width=34, height=34, corner_radius=10,
+            fg_color=T.BG_SURFACE, border_width=1, border_color=T.BLUE_100,
+        )
+        pin_ico.pack(side="left")
+        pin_ico.pack_propagate(False)
+        ctk.CTkLabel(pin_ico, text="🔒", font=ctk.CTkFont(size=15),
+                     fg_color=T.BG_SURFACE).place(relx=0.5, rely=0.5, anchor="center")
+
+        pin_txt = ctk.CTkFrame(pin_inner, fg_color="transparent")
+        pin_txt.pack(side="left", padx=(12, 0))
         ctk.CTkLabel(
-            pin_inner, text="USB Token PIN",
+            pin_txt, text="USB Token PIN",
             font=ctk.CTkFont(family=T.FONT_MAIN, size=13, weight="bold"),
             text_color=T.TEXT,
-        ).pack(side="left", padx=(0, 12))
+        ).pack(anchor="w")
+        ctk.CTkLabel(
+            pin_txt, text="Used across every profile in this run.",
+            font=ctk.CTkFont(family=T.FONT_MAIN, size=11),
+            text_color=T.TEXT3,
+        ).pack(anchor="w")
+
+        pin_entry_row = ctk.CTkFrame(pin_inner, fg_color="transparent")
+        pin_entry_row.pack(side="right")
 
         self._pin_var = tk.StringVar()
         ctk.CTkEntry(
-            pin_inner, textvariable=self._pin_var,
-            show="●", width=230,
-            placeholder_text="Enter PIN...",
-            fg_color=T.BG_SURFACE,
-            border_color=T.BORDER,
+            pin_entry_row, textvariable=self._pin_var,
+            show="●", width=200, height=34,
+            placeholder_text="Enter PIN…",
+            fg_color=T.BG_SURFACE, border_color=T.BORDER,
             text_color=T.TEXT,
             font=ctk.CTkFont(family=T.FONT_MONO, size=12),
         ).pack(side="left")
 
-        # Run button
+        ctk.CTkButton(
+            pin_entry_row, text="👁", width=34, height=34,
+            corner_radius=T.RADIUS_SM,
+            fg_color=T.BG_SURFACE, hover_color=T.BLUE_PALE,
+            border_width=1, border_color=T.BORDER,
+            font=ctk.CTkFont(size=13),
+            command=self._toggle_pin,
+        ).pack(side="left", padx=(6, 0))
+
+        self._show_pin = False
+
+        # ── Log section ───────────────────────────────────────────────────
+        log_wrap = ctk.CTkFrame(
+            body, fg_color=T.BG_SURFACE, corner_radius=T.RADIUS_SM,
+            border_width=1, border_color=T.BORDER,
+        )
+        log_wrap.pack(fill="x", pady=(12, 0))
+
+        log_head = ctk.CTkFrame(log_wrap, fg_color="transparent")
+        log_head.pack(fill="x", padx=14, pady=(8, 0))
+
+        self._log_led = ctk.CTkFrame(log_head, width=7, height=7, corner_radius=4,
+                                     fg_color=T.GREEN)
+        self._log_led.pack(side="left")
+        self._log_led.pack_propagate(False)
+
+        ctk.CTkLabel(
+            log_head, text="  Live activity",
+            font=ctk.CTkFont(family=T.FONT_MAIN, size=12, weight="bold"),
+            text_color=T.TEXT2,
+        ).pack(side="left")
+
+        self._log_box = ctk.CTkTextbox(
+            log_wrap, height=150,
+            font=ctk.CTkFont(family=T.FONT_MONO, size=11),
+            fg_color=T.BG_MUTED, text_color=T.TEXT2,
+            border_width=0, state="disabled",
+        )
+        self._log_box.pack(fill="x", padx=12, pady=(6, 12))
+
+        # ── Footer ────────────────────────────────────────────────────────
+        ctk.CTkFrame(outer, fg_color=T.BORDER_SOFT, height=1, corner_radius=0
+                     ).pack(fill="x")
+
+        foot = ctk.CTkFrame(outer, fg_color="#FAFBFD", corner_radius=0)
+        foot.pack(fill="x", padx=18, pady=12)
+
+        self._close_btn = ctk.CTkButton(
+            foot, text="Cancel",
+            height=36, width=100, corner_radius=T.RADIUS_SM,
+            fg_color="transparent",
+            border_width=1, border_color=T.BORDER,
+            hover_color=T.BG_DEEP,
+            text_color=T.TEXT3,
+            font=ctk.CTkFont(family=T.FONT_MAIN, size=13),
+            command=self._on_close,
+        )
+        self._close_btn.pack(side="left")
+
         btn_label = f"Run All  —  {total_invoices} {inv_word} across {total_profiles} {prof_word}"
         self._run_btn = ctk.CTkButton(
-            card, text=btn_label,
-            height=42, corner_radius=T.RADIUS_SM,
+            foot, text=btn_label,
+            height=36, corner_radius=T.RADIUS_SM,
             fg_color=T.BLUE, hover_color=T.BLUE_H,
             text_color="white",
             font=ctk.CTkFont(family=T.FONT_MAIN, size=13, weight="bold"),
             command=self._on_run,
         )
-        self._run_btn.pack(fill="x", padx=16, pady=(0, 14))
-
-        ctk.CTkFrame(card, fg_color=T.BORDER, height=1, corner_radius=0
-                     ).pack(fill="x", padx=16, pady=(0, 10))
-
-        # Log
-        ctk.CTkLabel(
-            card, text="Activity Log",
-            font=ctk.CTkFont(family=T.FONT_MAIN, size=11, weight="bold"),
-            text_color=T.TEXT2, anchor="w",
-        ).pack(fill="x", padx=16, pady=(0, 6))
-
-        self._log_box = ctk.CTkTextbox(
-            card, height=160,
-            font=ctk.CTkFont(family=T.FONT_MONO, size=11),
-            fg_color=T.BG_CARD_ALT,
-            text_color=T.TEXT,
-            border_width=0,
-            state="disabled",
-        )
-        self._log_box.pack(fill="x", padx=16, pady=(0, 14))
-
-        self._close_btn = ctk.CTkButton(
-            card, text="Close",
-            height=36, corner_radius=T.RADIUS_SM,
-            fg_color="transparent",
-            border_width=1, border_color=T.BORDER,
-            hover_color=T.BLUE_PALE,
-            text_color=T.TEXT3,
-            font=ctk.CTkFont(family=T.FONT_MAIN, size=13),
-            command=self._on_close,
-        )
-        self._close_btn.pack(fill="x", padx=16, pady=(0, 16))
+        self._run_btn.pack(side="right")
 
     # ── Actions ───────────────────────────────────────────────────────────
+
+    def _toggle_pin(self):
+        self._show_pin = not self._show_pin
 
     def _on_run(self):
         pin = self._pin_var.get().strip()
@@ -216,7 +317,7 @@ class RunAllDialog(ctk.CTkToplevel):
             return
 
         self._running = True
-        self._run_btn.configure(state="disabled", text="Running...",
+        self._run_btn.configure(state="disabled", text="Running…",
                                 fg_color=T.BORDER, text_color=T.TEXT2)
         self._close_btn.configure(state="disabled")
 
@@ -258,8 +359,10 @@ class RunAllDialog(ctk.CTkToplevel):
                 elif kind == "profile_start":
                     row = self._progress_rows.get(item[1])
                     if row:
-                        row["dot_var"].set("~")
-                        row["state_var"].set("Running...")
+                        row["state_var"].set("Running…")
+                        row["state_lbl"].configure(text_color=T.BLUE)
+                        row["card"].configure(fg_color=T.BLUE_50, border_color=T.BLUE_200)
+                        row["progressbar"].configure(progress_color=T.BLUE)
 
                 elif kind == "inv_status":
                     _, key, inv_idx, status, extra = item
@@ -272,6 +375,10 @@ class RunAllDialog(ctk.CTkToplevel):
                         row   = self._progress_rows.get(key)
                         if row:
                             row["count_var"].set(f"{done} / {total} done")
+                            try:
+                                row["progressbar"].set(done / total)
+                            except Exception:
+                                pass
 
                 elif kind == "profile_done":
                     key = item[1]
@@ -279,15 +386,26 @@ class RunAllDialog(ctk.CTkToplevel):
                     if row:
                         done  = self._done_counts.get(key, 0)
                         total = self._total_counts.get(key, 1)
-                        row["dot_var"].set("ok" if done == total else "!")
-                        row["state_var"].set("Done")
+                        all_ok = done == total
+                        row["state_var"].set("Done ✓" if all_ok else "Partial")
+                        row["state_lbl"].configure(
+                            text_color=T.GREEN_INK if all_ok else T.AMBER_H)
+                        row["card"].configure(
+                            fg_color=T.GREEN_BG if all_ok else T.AMBER_BG,
+                            border_color="#C6E6D5" if all_ok else T.AMBER_BRD)
+                        row["progressbar"].configure(
+                            progress_color=T.GREEN if all_ok else T.AMBER)
+                        try:
+                            row["progressbar"].set(1.0)
+                        except Exception:
+                            pass
 
                 elif kind == "all_done":
                     self._running = False
                     self._run_btn.configure(
-                        state="disabled", text="All Done",
+                        state="disabled", text="✓  All submissions complete",
                         fg_color=T.GREEN, text_color="white")
-                    self._close_btn.configure(state="normal")
+                    self._close_btn.configure(state="normal", text="Close")
                     try:
                         self.master.refresh_history()
                     except Exception:
@@ -310,15 +428,13 @@ class RunAllDialog(ctk.CTkToplevel):
         w, h = self.winfo_reqwidth(), self.winfo_reqheight()
         px = parent.winfo_x() + (parent.winfo_width()  - w) // 2
         py = parent.winfo_y() + (parent.winfo_height() - h) // 2
-        self.geometry(f"{w}x{h}+{px}+{py}")
+        self.geometry(f"{max(w, 620)}x{h}+{px}+{py}")
 
 
 # ── Module-level validation helper ───────────────────────────────────────────
 
 def _validate_pending(pending: dict) -> list[str]:
-    """Validate all invoice dicts across all profiles. Returns a list of error strings."""
     errors: list[str] = []
-    _NUMERIC_FIELDS = {"receiver_trn", "months", "unit_price"}
     _ALL_FIELDS = {
         "internal_id":  "Internal ID",
         "receiver_trn": "Receiver TRN",
@@ -326,27 +442,22 @@ def _validate_pending(pending: dict) -> list[str]:
         "months":       "Months",
         "unit_price":   "Unit Price",
     }
-
     for profile_key, invoices in pending.items():
         profile_name = TAXPAYERS.get(profile_key, {}).get("english", profile_key)
         for row_num, inv in enumerate(invoices, start=1):
-            # All 5 fields required
             for key, label in _ALL_FIELDS.items():
                 if not str(inv.get(key, "")).strip():
                     errors.append(f"{profile_name} — Row {row_num}: {label} is required.")
 
-            # Receiver TRN — digits only
             trn = str(inv.get("receiver_trn", "")).strip()
             if trn and not trn.isdigit():
                 errors.append(f"{profile_name} — Row {row_num}: Receiver TRN must contain numbers only.")
 
-            # Months — positive whole number
             months = str(inv.get("months", "")).strip()
             if months:
                 if not months.isdigit() or int(months) < 1:
                     errors.append(f"{profile_name} — Row {row_num}: Months must be a positive whole number.")
 
-            # Unit Price — positive number
             price = str(inv.get("unit_price", "")).strip()
             if price:
                 try:

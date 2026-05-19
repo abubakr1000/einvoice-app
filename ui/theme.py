@@ -1,48 +1,81 @@
-# Shared design tokens — light blue/white professional theme
+# Design tokens — refined royal blue & warm-white theme
 
 # ── Backgrounds ───────────────────────────────────────────────────────────────
-BG_WINDOW   = "#F1F5F9"   # Main window (light blue-gray)
-BG_SURFACE  = "#FFFFFF"   # Sidebar, header, dialog panels
-BG_CARD     = "#FFFFFF"   # Card / panel
-BG_CARD_ALT = "#F8FAFC"   # Alternating table row
-BG_HEADER   = "#EFF6FF"   # Table column header
-BORDER      = "#E2E8F0"
-BORDER_LITE = "#F1F5F9"
+BG_APP      = "#EEF3FB"
+BG_WINDOW   = "#F6F8FC"
+BG_SURFACE  = "#FFFFFF"
+BG_MUTED    = "#F4F7FC"
+BG_DEEP     = "#EAF1FB"
+BG_CARD     = "#FFFFFF"
+BG_CARD_ALT = "#F4F7FC"
+BG_HEADER   = "#EAF1FB"
 
-# ── Blue accent ───────────────────────────────────────────────────────────────
-BLUE        = "#2563EB"
-BLUE_H      = "#1D4ED8"
-BLUE_LIGHT  = "#DBEAFE"
-BLUE_PALE   = "#EFF6FF"
+# ── Borders ───────────────────────────────────────────────────────────────────
+BORDER      = "#DDE5F0"
+BORDER_SOFT = "#E8EEF6"
+BORDER_STR  = "#CED7E6"
+BORDER_LITE = "#E8EEF6"
 
-# ── Status colors ─────────────────────────────────────────────────────────────
-GREEN       = "#16A34A"
-GREEN_H     = "#15803D"
-GREEN_BG    = "#DCFCE7"
-RED         = "#DC2626"
-RED_H       = "#B91C1C"
-RED_BG      = "#FEE2E2"
-AMBER       = "#D97706"
-AMBER_BG    = "#FEF3C7"
+# ── Blues ─────────────────────────────────────────────────────────────────────
+BLUE_50  = "#EEF4FF"
+BLUE_100 = "#DCE7FE"
+BLUE_200 = "#BAD0FC"
+BLUE_300 = "#8EB0F8"
+BLUE_400 = "#5C8AF1"
+BLUE_500 = "#2C66E5"
+BLUE_600 = "#1F52CC"
+BLUE_700 = "#1A45AA"
+BLUE_900 = "#0F2A6B"
 
-# ── Text ─────────────────────────────────────────────────────────────────────
-TEXT        = "#0F172A"
-TEXT2       = "#475569"
-TEXT3       = "#94A3B8"
-TEXT_BLUE   = "#2563EB"
-TEXT_GREEN  = "#16A34A"
-TEXT_RED    = "#DC2626"
-TEXT_AMBER  = "#D97706"
+BLUE       = BLUE_500
+BLUE_H     = BLUE_600
+BLUE_LIGHT = BLUE_200
+BLUE_PALE  = BLUE_50
+
+# ── Status ────────────────────────────────────────────────────────────────────
+GREEN     = "#1F8A5B"
+GREEN_H   = "#176A45"
+GREEN_BG  = "#E2F4EC"
+GREEN_INK = "#0E5A3A"
+RED       = "#C53030"
+RED_H     = "#8A1F1F"
+RED_BG    = "#FDEAEA"
+RED_BRD   = "#F2C5C5"
+AMBER     = "#B47314"
+AMBER_H   = "#6E4708"
+AMBER_BG  = "#FBF1DC"
+AMBER_BRD = "#F0DEB1"
+
+# ── Text ──────────────────────────────────────────────────────────────────────
+TEXT      = "#0E1A33"
+TEXT2     = "#4A5876"
+TEXT3     = "#8290AB"
+TEXT4     = "#B7C0D3"
+TEXT_BLUE  = BLUE_700
+TEXT_GREEN = GREEN_INK
+TEXT_RED   = RED_H
+TEXT_AMBER = AMBER_H
 
 # ── Splash ────────────────────────────────────────────────────────────────────
-SPLASH_BG   = "#2563EB"
+SPLASH_BG  = "#0F2A6B"
 
 # ── Layout ────────────────────────────────────────────────────────────────────
-SIDEBAR_W   = 220
-HEADER_H    = 56
-WIN_W       = 1100
-WIN_H       = 720
-RADIUS      = 8
-RADIUS_SM   = 5
-FONT_MAIN   = "Segoe UI"
-FONT_MONO   = "Consolas"
+SIDEBAR_W  = 248
+HEADER_H   = 64
+WIN_W      = 1320
+WIN_H      = 840
+RADIUS     = 10
+RADIUS_SM  = 8
+RADIUS_XS  = 6
+FONT_MAIN  = "Segoe UI"
+FONT_MONO  = "Consolas"
+
+# ── Per-taxpayer avatar colors ─────────────────────────────────────────────────
+AVATAR_COLORS = {
+    "hanaa":  "#5C8AF1",
+    "hesham": "#2C66E5",
+    "khaled": "#1A45AA",
+    "faten":  "#7B61FF",
+    "tarek":  "#0E8C8C",
+    "fouad":  "#B47314",
+}

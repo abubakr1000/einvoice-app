@@ -10,23 +10,27 @@ from ui import theme as T
 ctk.set_appearance_mode("Light")
 ctk.set_default_color_theme("blue")
 
+_ORDER = ["hanaa", "hesham", "khaled", "faten", "tarek", "fouad"]
+
+
+def _initials(name: str) -> str:
+    return "".join(p[0].upper() for p in name.split()[:2])
+
 
 class App(ctk.CTk):
     def __init__(self):
         super().__init__()
         self.configure(fg_color=T.BG_WINDOW)
-        self.title("e-Invoice Submitter")
+        self.title("e-Invoice Submitter — Khaled Mohamed & Partners")
         self.geometry(f"{T.WIN_W}x{T.WIN_H}")
-        self.minsize(960, 640)
+        self.minsize(1000, 680)
         self.resizable(True, True)
 
         self._active_key: str = ""
         self._sub_tab: SubmissionTab | None = None
         self._hist_tab: HistoryTab | None = None
 
-        # Build the main UI first (hidden under splash)
         self._build_placeholder()
-        # Show splash on top
         self.after(80, self._show_splash)
 
     # ── Splash ────────────────────────────────────────────────────────────
@@ -38,10 +42,9 @@ class App(ctk.CTk):
         self._active_key = taxpayer_key
         self._build_main_ui()
 
-    # ── Placeholder while splash is visible ───────────────────────────────
+    # ── Placeholder ───────────────────────────────────────────────────────
 
     def _build_placeholder(self):
-        """Empty frame shown behind the splash — avoids flicker."""
         self._placeholder = ctk.CTkFrame(self, fg_color=T.BG_WINDOW, corner_radius=0)
         self._placeholder.place(x=0, y=0, relwidth=1, relheight=1)
 
@@ -54,7 +57,6 @@ class App(ctk.CTk):
         self.grid_columnconfigure(0, weight=0)
         self.grid_columnconfigure(1, weight=1)
 
-        # Sidebar
         self._sidebar = _Sidebar(
             self,
             on_page_switch=self._switch_page,
@@ -63,7 +65,6 @@ class App(ctk.CTk):
         )
         self._sidebar.grid(row=0, column=0, sticky="nsew")
 
-        # Right column
         right = ctk.CTkFrame(self, fg_color=T.BG_WINDOW, corner_radius=0)
         right.grid(row=0, column=1, sticky="nsew")
         right.grid_rowconfigure(0, weight=0)
@@ -73,7 +74,6 @@ class App(ctk.CTk):
         self._hbar = _HeaderBar(right)
         self._hbar.grid(row=0, column=0, sticky="ew")
 
-        # Page container — both tabs share cell (0,0); tkraise() switches
         pgc = ctk.CTkFrame(right, fg_color=T.BG_WINDOW, corner_radius=0)
         pgc.grid(row=1, column=0, sticky="nsew")
         pgc.grid_rowconfigure(0, weight=1)
@@ -94,21 +94,25 @@ class App(ctk.CTk):
         if page == "submission":
             self._sub_tab.tkraise()
             if hasattr(self, "_hbar"):
-                self._hbar.set_title("New Submission")
+                self._hbar.set_title("New Submission", "Queue invoices and submit them in one batch via the ETA portal.")
         else:
             self._hist_tab.refresh()
             self._hist_tab.tkraise()
             if hasattr(self, "_hbar"):
-                self._hbar.set_title("Submission History")
+                self._hbar.set_title("Submission History", "All submitted invoices with their ETA UUIDs and signed PDFs.")
         if hasattr(self, "_sidebar"):
             self._sidebar.set_active(page)
 
     def _refresh_taxpayer(self):
         if not self._active_key:
             return
-        english = TAXPAYERS[self._active_key]["english"]
+        tp = TAXPAYERS[self._active_key]
+        english = tp["english"]
+        trn     = tp["trn"]
+        color   = T.AVATAR_COLORS.get(self._active_key, T.BLUE)
+
         if hasattr(self, "_sidebar"):
-            self._sidebar.update_taxpayer(english)
+            self._sidebar.update_taxpayer(english, trn, self._active_key, color)
         if hasattr(self, "_hbar"):
             self._hbar.update_taxpayer(english)
         if self._sub_tab:
@@ -117,7 +121,7 @@ class App(ctk.CTk):
             self._hist_tab.set_taxpayer(self._active_key)
 
     def _show_taxpayer_dialog(self):
-        dlg = TaxpayerDialog(self)
+        dlg = TaxpayerDialog(self, active_key=self._active_key)
         self.wait_window(dlg)
         if dlg.result:
             self._active_key = dlg.result
@@ -144,69 +148,74 @@ class _Sidebar(ctk.CTkFrame):
 
     def __init__(self, parent, *, on_page_switch, on_run_all, on_switch_taxpayer):
         super().__init__(
-            parent,
-            width=T.SIDEBAR_W,
-            corner_radius=0,
-            fg_color=T.BG_SURFACE,
-            border_width=0,
+            parent, width=T.SIDEBAR_W, corner_radius=0,
+            fg_color=T.BG_DEEP, border_width=0,
         )
         self.grid_propagate(False)
-        self._on_page_switch = on_page_switch
+        self._on_page_switch   = on_page_switch
         self._nav_btns: dict[str, ctk.CTkButton] = {}
+        self._avatar_frame: ctk.CTkFrame | None = None
         self._taxpayer_lbl: ctk.CTkLabel | None = None
+        self._trn_lbl: ctk.CTkLabel | None = None
         self._build(on_run_all, on_switch_taxpayer)
 
-        # Right border line
+        # Right border
         border = ctk.CTkFrame(self, fg_color=T.BORDER, width=1, corner_radius=0)
         border.place(relx=1.0, rely=0, relheight=1, x=-1)
 
     def _build(self, on_run_all, on_switch_taxpayer):
         self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(3, weight=1)
+        self.grid_rowconfigure(4, weight=1)  # spacer
 
         # ── Brand ─────────────────────────────────────────────────────────
-        brand = ctk.CTkFrame(self, fg_color="transparent", height=72)
+        brand = ctk.CTkFrame(self, fg_color="transparent", height=70)
         brand.grid(row=0, column=0, sticky="ew")
-        brand.grid_propagate(False)
+        brand.pack_propagate(False)
 
-        inner = ctk.CTkFrame(brand, fg_color="transparent")
-        inner.place(relx=0.0, rely=0.5, anchor="w", x=20)
+        brand_inner = ctk.CTkFrame(brand, fg_color="transparent")
+        brand_inner.place(relx=0, rely=0.5, anchor="w", x=18)
 
+        logo_box = ctk.CTkFrame(
+            brand_inner, width=36, height=36, corner_radius=10,
+            fg_color=T.BG_SURFACE, border_width=1, border_color=T.BORDER,
+        )
+        logo_box.pack(side="left")
+        logo_box.pack_propagate(False)
         ctk.CTkLabel(
-            inner, text="e-Invoice",
-            font=ctk.CTkFont(family=T.FONT_MAIN, size=16, weight="bold"),
-            text_color=T.BLUE,
+            logo_box, text="e₿", text_color=T.BLUE,
+            font=ctk.CTkFont(family=T.FONT_MAIN, size=14, weight="bold"),
+        ).place(relx=0.5, rely=0.5, anchor="center")
+
+        txt = ctk.CTkFrame(brand_inner, fg_color="transparent")
+        txt.pack(side="left", padx=(10, 0))
+        ctk.CTkLabel(
+            txt, text="e-Invoice",
+            font=ctk.CTkFont(family=T.FONT_MAIN, size=15, weight="bold"),
+            text_color=T.TEXT,
+        ).pack(anchor="w")
+        ctk.CTkLabel(
+            txt, text="Submitter · ETA",
+            font=ctk.CTkFont(family=T.FONT_MAIN, size=11),
+            text_color=T.TEXT3,
         ).pack(anchor="w")
 
-        ctk.CTkLabel(
-            inner, text="Submitter",
-            font=ctk.CTkFont(family=T.FONT_MAIN, size=12),
-            text_color=T.TEXT2,
-        ).pack(anchor="w")
-
-        # ── Divider ───────────────────────────────────────────────────────
-        ctk.CTkFrame(self, fg_color=T.BORDER, height=1, corner_radius=0
-                     ).grid(row=1, column=0, sticky="ew")
-
-        # ── Navigation ────────────────────────────────────────────────────
-        nav = ctk.CTkFrame(self, fg_color="transparent")
-        nav.grid(row=2, column=0, sticky="ew", padx=10, pady=(14, 0))
+        # ── Workspace section ──────────────────────────────────────────────
+        ws = ctk.CTkFrame(self, fg_color="transparent")
+        ws.grid(row=1, column=0, sticky="ew", padx=18, pady=(4, 0))
 
         ctk.CTkLabel(
-            nav, text="MENU",
+            ws, text="WORKSPACE",
             font=ctk.CTkFont(family=T.FONT_MAIN, size=10, weight="bold"),
             text_color=T.TEXT3,
-        ).pack(anchor="w", padx=8, pady=(0, 6))
+        ).pack(anchor="w", pady=(0, 6))
 
+        nav = ctk.CTkFrame(ws, fg_color="transparent")
+        nav.pack(fill="x")
         for page_id, label in self._NAV:
             btn = ctk.CTkButton(
-                nav,
-                text=label,
-                anchor="w",
-                height=40,
-                corner_radius=T.RADIUS_SM,
-                fg_color="transparent",
-                hover_color=T.BLUE_PALE,
+                nav, text=label, anchor="w",
+                height=38, corner_radius=T.RADIUS_SM,
+                fg_color="transparent", hover_color=T.BLUE_PALE,
                 text_color=T.TEXT2,
                 font=ctk.CTkFont(family=T.FONT_MAIN, size=13),
                 command=lambda p=page_id: self._on_page_switch(p),
@@ -214,60 +223,114 @@ class _Sidebar(ctk.CTkFrame):
             btn.pack(fill="x", pady=2)
             self._nav_btns[page_id] = btn
 
-        # ── Spacer ────────────────────────────────────────────────────────
-        ctk.CTkFrame(self, fg_color="transparent").grid(row=3, column=0, sticky="nsew")
-
-        # ── Bottom panel ─────────────────────────────────────────────────
-        bottom = ctk.CTkFrame(self, fg_color="transparent")
-        bottom.grid(row=4, column=0, sticky="ew", padx=14, pady=(0, 18))
-
-        ctk.CTkFrame(bottom, fg_color=T.BORDER, height=1, corner_radius=0
-                     ).pack(fill="x", pady=(0, 14))
+        # ── Actions section ────────────────────────────────────────────────
+        act = ctk.CTkFrame(self, fg_color="transparent")
+        act.grid(row=2, column=0, sticky="ew", padx=18, pady=(14, 0))
 
         ctk.CTkLabel(
-            bottom, text="ACTIVE PROFILE",
+            act, text="ACTIONS",
             font=ctk.CTkFont(family=T.FONT_MAIN, size=10, weight="bold"),
             text_color=T.TEXT3,
-        ).pack(anchor="w")
+        ).pack(anchor="w", pady=(0, 6))
+
+        ctk.CTkButton(
+            act, text="Run All Profiles", anchor="w",
+            height=38, corner_radius=T.RADIUS_SM,
+            fg_color="transparent", hover_color=T.BLUE_PALE,
+            text_color=T.TEXT2,
+            font=ctk.CTkFont(family=T.FONT_MAIN, size=13),
+            command=on_run_all,
+        ).pack(fill="x", pady=2)
+
+        # Spacer
+        ctk.CTkFrame(self, fg_color="transparent").grid(row=4, column=0, sticky="nsew")
+
+        # ── Active profile panel ───────────────────────────────────────────
+        bottom = ctk.CTkFrame(self, fg_color="transparent")
+        bottom.grid(row=5, column=0, sticky="ew", padx=18, pady=(0, 18))
+
+        # Section label + switch link
+        lbl_row = ctk.CTkFrame(bottom, fg_color="transparent")
+        lbl_row.pack(fill="x", pady=(0, 8))
+        ctk.CTkLabel(
+            lbl_row, text="ACTIVE PROFILE",
+            font=ctk.CTkFont(family=T.FONT_MAIN, size=10, weight="bold"),
+            text_color=T.TEXT3,
+        ).pack(side="left")
+        ctk.CTkButton(
+            lbl_row, text="Switch",
+            width=48, height=18,
+            fg_color="transparent", hover_color="transparent",
+            text_color=T.BLUE, hover=False,
+            font=ctk.CTkFont(family=T.FONT_MAIN, size=10, weight="bold"),
+            command=on_switch_taxpayer,
+        ).pack(side="right")
+
+        # Profile card
+        profile_card = ctk.CTkFrame(
+            bottom, fg_color=T.BG_SURFACE, corner_radius=T.RADIUS_SM,
+            border_width=1, border_color=T.BORDER,
+        )
+        profile_card.pack(fill="x")
+        profile_card.bind("<Button-1>", lambda e: on_switch_taxpayer())
+
+        card_inner = ctk.CTkFrame(profile_card, fg_color="transparent")
+        card_inner.pack(fill="x", padx=10, pady=10)
+
+        # Avatar placeholder (updated later)
+        self._avatar_frame = ctk.CTkFrame(
+            card_inner, width=36, height=36, corner_radius=18,
+            fg_color=T.BLUE,
+        )
+        self._avatar_frame.pack(side="left")
+        self._avatar_frame.pack_propagate(False)
+        self._avatar_lbl = ctk.CTkLabel(
+            self._avatar_frame, text="—", text_color="white",
+            fg_color=T.BLUE,
+            font=ctk.CTkFont(family=T.FONT_MAIN, size=14, weight="bold"),
+        )
+        self._avatar_lbl.place(relx=0.5, rely=0.5, anchor="center")
+
+        txt2 = ctk.CTkFrame(card_inner, fg_color="transparent")
+        txt2.pack(side="left", padx=(10, 0), fill="x", expand=True)
 
         self._taxpayer_lbl = ctk.CTkLabel(
-            bottom, text="—",
-            font=ctk.CTkFont(family=T.FONT_MAIN, size=12, weight="bold"),
-            text_color=T.BLUE,
-            wraplength=186, justify="left",
+            txt2, text="—",
+            font=ctk.CTkFont(family=T.FONT_MAIN, size=13, weight="bold"),
+            text_color=T.TEXT, anchor="w",
         )
-        self._taxpayer_lbl.pack(anchor="w", pady=(3, 12))
+        self._taxpayer_lbl.pack(anchor="w")
 
-        ctk.CTkButton(
-            bottom, text="Switch Profile",
-            height=34, corner_radius=T.RADIUS_SM,
-            fg_color=T.BG_CARD_ALT,
-            hover_color=T.BLUE_PALE,
-            border_width=1, border_color=T.BORDER,
-            text_color=T.TEXT2,
-            font=ctk.CTkFont(family=T.FONT_MAIN, size=12),
-            command=on_switch_taxpayer,
-        ).pack(fill="x", pady=(0, 6))
+        self._trn_lbl = ctk.CTkLabel(
+            txt2, text="TRN · —",
+            font=ctk.CTkFont(family=T.FONT_MONO, size=11),
+            text_color=T.TEXT3, anchor="w",
+        )
+        self._trn_lbl.pack(anchor="w")
 
-        ctk.CTkButton(
-            bottom, text="Run All Profiles",
-            height=34, corner_radius=T.RADIUS_SM,
-            fg_color=T.GREEN, hover_color=T.GREEN_H,
-            text_color="white",
-            font=ctk.CTkFont(family=T.FONT_MAIN, size=12, weight="bold"),
-            command=on_run_all,
-        ).pack(fill="x")
+        ctk.CTkLabel(
+            card_inner, text="›", text_color=T.TEXT3,
+            font=ctk.CTkFont(family=T.FONT_MAIN, size=16),
+        ).pack(side="right")
 
     def set_active(self, page_id: str):
         for pid, btn in self._nav_btns.items():
             if pid == page_id:
-                btn.configure(fg_color=T.BLUE_PALE, text_color=T.BLUE)
+                btn.configure(fg_color=T.BG_SURFACE, text_color=T.BLUE_700,
+                              border_width=1, border_color=T.BORDER)
             else:
-                btn.configure(fg_color="transparent", text_color=T.TEXT2)
+                btn.configure(fg_color="transparent", text_color=T.TEXT2,
+                              border_width=0)
 
-    def update_taxpayer(self, name: str):
+    def update_taxpayer(self, name: str, trn: str, key: str, color: str):
         if self._taxpayer_lbl:
             self._taxpayer_lbl.configure(text=name)
+        if self._trn_lbl:
+            self._trn_lbl.configure(text=f"TRN · {trn}")
+        if self._avatar_frame and self._avatar_lbl:
+            ini = "".join(p[0].upper() for p in name.split()[:2])
+            self._avatar_frame.configure(fg_color=color)
+            self._avatar_lbl.configure(text=ini, fg_color=color)
 
 
 # ── Header Bar ────────────────────────────────────────────────────────────────
@@ -276,44 +339,61 @@ class _HeaderBar(ctk.CTkFrame):
     def __init__(self, parent):
         super().__init__(
             parent, height=T.HEADER_H, corner_radius=0,
-            fg_color=T.BG_SURFACE,
+            fg_color=T.BG_WINDOW,
         )
         self.grid_propagate(False)
         self._title_lbl: ctk.CTkLabel | None = None
-        self._taxpayer_lbl: ctk.CTkLabel | None = None
+        self._sub_lbl: ctk.CTkLabel | None = None
         self._build()
 
     def _build(self):
+        # Left: title + subtitle
+        left = ctk.CTkFrame(self, fg_color="transparent")
+        left.pack(side="left", padx=28, fill="y")
+
         self._title_lbl = ctk.CTkLabel(
-            self, text="",
-            font=ctk.CTkFont(family=T.FONT_MAIN, size=16, weight="bold"),
+            left, text="",
+            font=ctk.CTkFont(family=T.FONT_MAIN, size=18, weight="bold"),
             text_color=T.TEXT,
         )
-        self._title_lbl.pack(side="left", padx=24)
+        self._title_lbl.pack(anchor="w", pady=(14, 0))
 
+        self._sub_lbl = ctk.CTkLabel(
+            left, text="",
+            font=ctk.CTkFont(family=T.FONT_MAIN, size=12),
+            text_color=T.TEXT3,
+        )
+        self._sub_lbl.pack(anchor="w")
+
+        # Right: status pill
         right = ctk.CTkFrame(self, fg_color="transparent")
         right.pack(side="right", padx=20)
 
-        ctk.CTkLabel(
-            right, text="Active:",
-            font=ctk.CTkFont(family=T.FONT_MAIN, size=11),
-            text_color=T.TEXT3,
-        ).pack(side="left", padx=(0, 5))
-
-        self._taxpayer_lbl = ctk.CTkLabel(
-            right, text="—",
-            font=ctk.CTkFont(family=T.FONT_MAIN, size=12, weight="bold"),
-            text_color=T.BLUE,
+        status_pill = ctk.CTkFrame(
+            right, fg_color=T.GREEN_BG, corner_radius=99,
+            border_width=1, border_color="#C6E6D5",
         )
-        self._taxpayer_lbl.pack(side="left")
+        status_pill.pack(side="left", padx=(0, 8))
 
-        ctk.CTkFrame(self, fg_color=T.BORDER, height=1, corner_radius=0
+        dot = ctk.CTkFrame(status_pill, width=6, height=6, corner_radius=3, fg_color=T.GREEN)
+        dot.pack(side="left", padx=(10, 0), pady=8)
+        dot.pack_propagate(False)
+
+        ctk.CTkLabel(
+            status_pill, text="Connected · ETA portal",
+            font=ctk.CTkFont(family=T.FONT_MAIN, size=12),
+            text_color=T.GREEN_INK,
+        ).pack(side="left", padx=(6, 12), pady=6)
+
+        # Bottom border
+        ctk.CTkFrame(self, fg_color=T.BORDER_SOFT, height=1, corner_radius=0
                      ).pack(side="bottom", fill="x")
 
-    def set_title(self, title: str):
+    def set_title(self, title: str, subtitle: str = ""):
         if self._title_lbl:
             self._title_lbl.configure(text=title)
+        if self._sub_lbl:
+            self._sub_lbl.configure(text=subtitle)
 
     def update_taxpayer(self, name: str):
-        if self._taxpayer_lbl:
-            self._taxpayer_lbl.configure(text=name)
+        pass  # kept for compatibility
