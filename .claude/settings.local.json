@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install *)",
+      "Bash(python .claude/skills/ui-ux-pro-max/scripts/search.py \"fintech enterprise dark professional\" --domain color -n 3)",
+      "Bash(python .claude/skills/ui-ux-pro-max/scripts/search.py \"corporate financial dashboard\" --domain style -n 3)",
+      "Bash(timeout 8 python main.py)",
+      "Bash(python preview_screenshots.py)",
+      "Bash(taskkill /F /IM python.exe)",
+      "Bash(start \"\" \"C:\\\\Users\\\\AbuBakr\\\\Videos\\\\Recording 2026-04-22 143126.mp4\")"
+    ]
+  }
+}
